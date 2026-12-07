@@ -11,6 +11,27 @@ const COMPANIES_PATH = '/c.json'
 
 const KEEP_ALIVE_DEFAULT_MS = 120 * 1000
 
+/**
+ * The companies of a `/c.json` answer as an array, or null when the answer is not a company list.
+ *
+ * Flexi does not write this list with its own JSON serializer (as evidences, which always use
+ * arrays) but through JAXB → JSON (Jersey/Jettison), which collapses a one-element list:
+ *   several companies  {"companies": {"company": [{…}, {…}]}}
+ *   one company        {"companies": {"company": {…}}}
+ *   none               {"companies": {}} or {"companies": ""} (no "company" at all)
+ */
+function companyList(body: any): any[] | null {
+  if (typeof body !== 'object' || body === null || !('companies' in body)) return null
+  const companies = body.companies
+  if (companies === null || companies === '') return []
+  if (typeof companies !== 'object') return null
+  const company = companies.company
+  if (company === undefined || company === null || company === '') return []
+  if (Array.isArray(company)) return company
+  if (typeof company === 'object') return [company]
+  return null
+}
+
 export class AFApiSession {
   private _sessionError: null | AFError = null
   private _serverUrl: string
@@ -197,14 +218,12 @@ export class AFApiSession {
 
       body = await resp.json()
 
-      if (!(typeof body === 'object' && body !== null 
-        && typeof body.companies === 'object' && body.companies !== null
-        && body.companies.company instanceof Array
-      )) {
-          throw new AFError(AFErrorCode.UNKNOWN, `[AFApiSession] Unknown company list reponse format ${body}`)
+      const list = companyList(body)
+      if (!list) {
+          throw new AFError(AFErrorCode.UNKNOWN, `[AFApiSession] Unknown company list reponse format ${JSON.stringify(body)?.slice(0, 200)}`)
       }
 
-      return body.companies.company.map((obj: any) => {
+      return list.map((obj: any) => {
         return {
           id: parseInt(obj.id),
           nazev: obj.nazev,
