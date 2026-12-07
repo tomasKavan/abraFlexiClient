@@ -54,6 +54,26 @@ describe('getCompanies', () => {
     expect(new Headers(init.headers).get('X-authSessionId')).toBe('sid-1')
   })
 
+  test('one company: the answer of Flexi 2026.5.7 for a user with access to one company', async () => {
+    // As Flexi sends it (company names replaced); every value is a string.
+    mockFetch.mockResolvedValueOnce(jsonResponse({
+      companies: {
+        company: {
+          createDt: '2026-11-11T00:00:00+01:00',
+          dbNazev: 'firma_a_s_r_o_',
+          id: '2',
+          licenseGroup: '1',
+          nazev: 'Firma A s.r.o.',
+          show: 'true',
+          stavEnum: 'ESTABLISHED',
+          watchingChanges: 'false',
+        },
+      },
+    }))
+    const list = await onlineSession().getCompanies()
+    expect(list).toEqual([{ id: 2, nazev: 'Firma A s.r.o.', urlComponent: 'firma_a_s_r_o_', created: new Date('2026-11-11T00:00:00+01:00') }])
+  })
+
   test('one company (object, not an array)', async () => {
     mockFetch.mockResolvedValueOnce(jsonResponse({ companies: { company: A } }))
     const list = await onlineSession().getCompanies()
